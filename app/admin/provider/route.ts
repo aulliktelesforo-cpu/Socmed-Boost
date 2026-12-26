@@ -1,5 +1,5 @@
 import { type NextRequest } from 'next/server';
-import { authConfigured, createServerSupabase } from '@/lib/supabase';
+import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ const HEADERS = {
   'Cache-Control': 'private, no-store, max-age=0',
   'X-Robots-Tag': 'noindex, nofollow',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  'Referrer-Policy': 'same-origin',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
@@ -64,6 +64,10 @@ async function authorize() {
     if (error || !user?.email || !user.email_confirmed_at) return { state: 'signed-out' } as const;
     const allowed = process.env.SOCMED_ADMIN_USER_ID;
     if (!allowed || user.id !== allowed) return { state: 'not-admin' } as const;
+    // Match the service manager's database-level owner gate before using the
+    // server-only provider credential. An unavailable gate fails closed.
+    const gate = await supabase.from('socmed_catalog_pricing').select('id').eq('id', 1).maybeSingle();
+    if (gate.error || !gate.data) return { state: 'unavailable' } as const;
     return { state: 'authorized' } as const;
   } catch {
     return { state: 'unavailable' } as const;
@@ -170,7 +174,7 @@ export async function POST(request: NextRequest) {
   const auth = await authorize();
   if (auth.state !== 'authorized') return denied(auth.state);
   // Refuse cross-origin submissions. The page only uses a normal same-origin HTML form.
-  if (request.headers.get('origin') !== new URL(request.url).origin) return render(403, 'Request not allowed', '<p>Please open the connection test page directly and try again.</p>');
+  if (request.headers.get('origin') !== new URL(siteUrl).origin) return render(403, 'Request not allowed', '<p>Please open the connection test page directly and try again.</p>');
   const key = process.env.SMMGEN_API_KEY?.trim();
   if (!key) return render(503, 'Provider not configured', '<p>The production SMMGEN_API_KEY variable is missing.</p>');
   const results = await Promise.all([check('balance', key), check('services', key)]);
