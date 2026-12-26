@@ -84,8 +84,9 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
           <span className="nav-icon" aria-hidden>{item.icon}</span>{item.label}
         </button>)}
         {group==='ACCOUNT'&&<a href="/wallet" className="nav-item"><span className="nav-icon" aria-hidden>◈</span>Test credits</a>}
+        {group==='WORKSPACE'&&<a href="/test-orders" className="nav-item"><span className="nav-icon" aria-hidden>◷</span>Test orders</a>}
       </div>)}
-      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a></div>}
+      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a><a className="nav-item" href="/test-orders?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test order manager</a></div>}
       <div className="sidebar-bottom">
         <form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'100%',marginTop:12}}>Sign out</button></form>
         <small>Socmed-Boost · Testing</small>
@@ -98,24 +99,25 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         <div className="top-actions"><div className="balance"><span>Wallet balance</span><b>{wallet}</b></div><div className="top-avatar" aria-label="Your account">{initials}</div></div>
       </header>
       <div className="content">
-        <div className="demo-warning" role="status" style={{marginBottom:18}}>Account records are real. Orders, deposits and customer services are disabled during testing. Do not send money.</div>
+        <div className="demo-warning" role="status" style={{marginBottom:18}}>Account records are real. Real orders, deposits and customer services are disabled. Simulated orders are kept separately. Do not send money.</div>
         {!data&&<div className="notice" role="alert" style={{display:'block'}}>
           Account activity is temporarily unavailable. A missing record or connection error is not treated as a zero balance. <button type="button" className="underline text-blue-300" onClick={()=>router.refresh()}>Reload account</button>.
         </div>}
         <div className="welcome-row" style={{gap:12,flexWrap:'wrap'}}>
           <div style={{minWidth:0,overflowWrap:'anywhere'}}><h1>{page==='Dashboard'?('Welcome back, '+name):page}</h1><p>{descriptions[page]}</p></div>
           {page==='Dashboard'&&<button className="outline-btn" style={{width:'auto',padding:'10px 14px'}} onClick={()=>go('Order History')}>View order history →</button>}
+          {page==='Dashboard'&&<a className="outline-btn" style={{width:'auto',padding:'10px 14px'}} href="/test-orders?view=new">Try new test order →</a>}
         </div>
         {page==='Dashboard'&&<>
           <div className="stats-grid">
-            <Stat label="Total orders" value={data?count(data.total_orders):'—'} detail="All recorded orders" icon="▤"/>
+            <Stat label="Real orders" value={data?count(data.total_orders):'—'} detail="All recorded orders" icon="▤"/>
             <Stat label="Total spent" value={data?peso(data.total_spent_minor):'—'} detail="Recorded charges" icon="₱"/>
             <Stat label="In progress" value={data?count(data.active_orders):'—'} detail="Pending and active" icon="◷"/>
             <Stat label="Wallet balance" value={data?wallet:'—'} detail="Deposits disabled" icon="◈"/>
           </div>
           <div className="dashboard-grid">
             <section className="panel overview-panel">
-              <div className="panel-heading"><div><h2>Order overview</h2><p>All-time account activity</p></div></div>
+              <div className="panel-heading"><div><h2>Order overview</h2><p>All-time real account activity</p></div></div>
               {data ? data.total_orders === 0 ?
                 <Empty icon="◷" title="No orders yet" detail="Your order history is empty."/> :
                 <div style={{marginTop:20}}>
@@ -135,7 +137,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
             {data?<OrderTable rows={history.slice(0,5)} emptyTitle="No orders yet"/>:<Empty icon="!" title="Order history unavailable" detail="Reload the page to try again."/>}
           </section>
         </>}
-        {page==='New Order'&&<section className="panel"><Empty icon="◷" title="Ordering is disabled" detail="You cannot submit orders during testing."/><button className="outline-btn" style={{width:'auto'}} onClick={()=>go('Order History')}>View order history</button></section>}
+        {page==='New Order'&&<section className="panel"><Empty icon="◷" title="Ordering is disabled" detail="Real ordering is disabled. You can safely try a separate simulated order."/><button className="outline-btn" style={{width:'auto'}} onClick={()=>go('Order History')}>View real order history</button><a href="/test-orders?view=new" className="outline-btn" style={{display:'inline-block',width:'auto',marginLeft:8}}>Try new test order</a></section>}
         {page==='Services'&&<section className="panel"><Empty icon="◈" title="No services published" detail="The customer catalog is awaiting review. No services are available to order."/></section>}
         {page==='Order History'&&<section className="panel table-panel">
           <div className="panel-heading"><div><h2>Order history</h2><p>{data?('Latest '+count(history.length)+' of '+count(data.total_orders)+' recorded orders'):'Could not load your records'}</p></div><span className="count-pill">{data?count(data.total_orders)+' total':'Unavailable'}</span></div>
@@ -146,7 +148,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         {page==='Add Funds'&&<section className="panel summary-panel" style={{maxWidth:580}}>
           <h2>Wallet overview</h2><p className="muted">Balance recorded for your account</p>
           <div className="wallet-total" style={{overflowWrap:'anywhere'}}>{wallet}</div><span className="wallet-caption">PHP wallet</span>
-          <div className="wallet-divider"/><Empty icon="↗" title="Deposits are disabled" detail="Do not transfer money. Real payment processing and wallet transactions are not available yet."/><div className="summary-note" style={{fontSize:11}}><b>Separate testing balance</b><p style={{margin:'6px 0 10px'}}>Test credits have no cash value. They do not change your PHP wallet or enable orders.</p><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div>
+          <div className="wallet-divider"/><Empty icon="↗" title="Deposits are disabled" detail="Do not transfer money. Real payment processing and wallet transactions are not available yet."/><div className="summary-note" style={{fontSize:11}}><b>Separate testing balance</b><p style={{margin:'6px 0 10px'}}>Test credits have no cash value. They do not change your PHP wallet or pay for orders. Simulated orders do not debit TC.</p><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div>
         </section>}
         {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support tickets are disabled" detail="The support centre is not connected yet. No ticket will be submitted."/></section>}
         {page==='Account Settings'&&<section className="panel form-panel settings-panel">
@@ -155,7 +157,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
           <div className="settings-fields"><div><label className="field-label" htmlFor="account-name">Name</label><input id="account-name" className="input" value={name} readOnly/></div><div><label className="field-label" htmlFor="account-email">Email address</label><input id="account-email" className="input" value={email} readOnly/></div><div><label className="field-label" htmlFor="account-currency">Currency</label><input id="account-currency" className="input" value="PHP — Philippine Peso" readOnly/></div><div><label className="field-label" htmlFor="account-timezone">Timezone</label><input id="account-timezone" className="input" value="Asia/Manila (UTC+8)" readOnly/></div></div>
           <div className="demo-warning">Profile editing and password reset are not available yet.</div><form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'auto'}}>Sign out</button></form>
         </section>}
-        <footer className="footer"><span>© Socmed-Boost</span><span>Private testing · Account records only</span></footer>
+        <footer className="footer"><span>© Socmed-Boost</span><span>Private testing · Real account records and separate simulations</span></footer>
       </div>
     </main>
   </div>;
