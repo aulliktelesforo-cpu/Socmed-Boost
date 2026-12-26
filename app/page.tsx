@@ -1,48 +1,119 @@
-'use client';
-import { useMemo, useState } from 'react';
-import { orders, peso, services, type Platform } from '@/lib/data';
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import Dashboard from './dashboard';
+import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 
-type Page = 'Dashboard' | 'New Order' | 'Services' | 'Order History' | 'Add Funds' | 'Support' | 'Account Settings';
-const nav: { label: Page; icon: string; group: string }[] = [
- {label:'Dashboard',icon:'▦',group:'WORKSPACE'},{label:'New Order',icon:'＋',group:'WORKSPACE'},{label:'Services',icon:'◈',group:'WORKSPACE'},{label:'Order History',icon:'◷',group:'WORKSPACE'},{label:'Add Funds',icon:'↗',group:'ACCOUNT'},{label:'Support',icon:'◇',group:'ACCOUNT'},{label:'Account Settings',icon:'⚙',group:'ACCOUNT'}
-];
-const platformClass: Record<Platform,string> = {Facebook:'facebook',Instagram:'instagram',TikTok:'tiktok'};
-function Badge({children}:{children:string}) { return <span className={`badge ${children.toLowerCase().replace(' ','-')}`}>{children}</span>; }
-function PlatformTag({name}:{name:Platform}) { return <span className={`platform ${platformClass[name]}`}><i>{name==='Facebook'?'f':name==='Instagram'?'◎':'♪'}</i>{name}</span>; }
-export default function Home() {
- const [page,setPage] = useState<Page>('Dashboard'); const [mobileOpen,setMobileOpen] = useState(false); const [platform,setPlatform] = useState<Platform>('Facebook'); const [serviceId,setServiceId] = useState(101); const [quantity,setQuantity] = useState('1000'); const [filter,setFilter] = useState('All'); const [search,setSearch] = useState(''); const [notice,setNotice] = useState('');
- const selectedService = services.find(s=>s.id===serviceId) ?? services[0];
- const estimate = useMemo(()=> Math.max(0,Number(quantity)||0)*selectedService.rate/1000,[quantity,selectedService]);
- const filteredServices = services.filter(s=>(filter==='All'||s.platform===filter)&&`${s.name} ${s.platform} ${s.id}`.toLowerCase().includes(search.toLowerCase()));
- function go(next:Page){setPage(next);setMobileOpen(false);setNotice('');}
- function submitDemo(label:string){setNotice(`${label} is a demo-only action. No transaction was sent or saved.`);}
- return <div className="app-shell">
-  <aside className={`sidebar ${mobileOpen?'open':''}`}>
-   <div className="brand"><div className="brand-mark">S<span>.</span></div><div><strong>socmed<span>-boost</span></strong><small>GROW WITH CONFIDENCE</small></div><button className="close-menu" onClick={()=>setMobileOpen(false)}>×</button></div>
-   <div className="profile-mini"><div className="avatar">VT</div><div><b>Von Telesforo</b><small>Demo account</small></div><span className="online-dot"/></div>
-   {(['WORKSPACE','ACCOUNT'] as const).map(group=><div className="nav-group" key={group}><p>{group}</p>{nav.filter(n=>n.group===group).map(item=><button key={item.label} onClick={()=>go(item.label)} className={`nav-item ${page===item.label?'active':''}`}><span className="nav-icon">{item.icon}</span>{item.label}{item.label==='Support'&&<em>2</em>}</button>)}</div>)}
-   <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">✦</div><b>Need a hand?</b><p>Our support team is ready to help.</p><button onClick={()=>go('Support')}>Get support <span>→</span></button></div><div className="sidebar-foot"><span>●</span> All systems operational</div><small>Socmed-Boost v0.1.0 · Demo</small></div>
-  </aside>
-  {mobileOpen&&<button className="scrim" aria-label="Close menu" onClick={()=>setMobileOpen(false)}/>}
-  <main className="main-area"><header className="topbar"><div className="top-left"><button className="menu-toggle" onClick={()=>setMobileOpen(true)}>☰</button><span className="breadcrumb">Workspace</span><span className="crumb-slash">/</span><b>{page}</b></div><div className="top-actions"><div className="balance"><span>Available balance</span><b>{peso(2450.75)}</b></div><button className="icon-btn" aria-label="Notifications">♧<i/></button><div className="top-avatar">VT</div></div></header>
-  <div className="content"><div className="welcome-row"><div><div className="eyebrow">SATURDAY, DECEMBER 26, 2026</div><h1>{page==='Dashboard'?'Welcome back, Von':page}</h1><p>{page==='Dashboard'?'Here’s what’s happening with your social growth today.':pageDescriptions[page]}</p></div>{page==='Dashboard'&&<button className="primary-btn" onClick={()=>go('New Order')}>＋ Create new order</button>}</div>
-  {notice&&<div className="notice"><span>ⓘ</span>{notice}<button onClick={()=>setNotice('')}>×</button></div>}
-  {page==='Dashboard'&&<>
-   <div className="stats-grid"><Stat label="Total orders" value="1,284" delta="＋ 12.8%" sub="vs. last month" icon="▤"/><Stat label="Total spent" value="₱18,420.00" delta="＋ 8.2%" sub="vs. last month" icon="₱"/><Stat label="In progress" value="08" delta="2 need attention" sub="Active orders" icon="◷" warn/><Stat label="Available balance" value="₱2,450.75" delta="Ready to use" sub="Wallet balance" icon="◈"/></div>
-   <div className="dashboard-grid"><section className="panel overview-panel"><div className="panel-heading"><div><h2>Order overview</h2><p>Track your order activity over time</p></div><select className="select small-select" defaultValue="7 days"><option>7 days</option><option>30 days</option><option>90 days</option></select></div><div className="chart-summary"><b>356 <span>orders</span></b><span className="positive">↑ 14.6% <small>vs previous period</small></span></div><div className="chart"><div className="chart-y"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div className="chart-main"><div className="grid-lines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 700 190" preserveAspectRatio="none" role="img" aria-label="Illustrative order activity line chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4d8cff" stopOpacity=".25"/><stop offset="100%" stopColor="#4d8cff" stopOpacity="0"/></linearGradient></defs><path d="M0 145 C35 138 40 120 75 127 S125 95 155 112 S205 128 235 92 S280 106 315 82 S360 98 395 65 S445 80 475 60 S520 78 550 45 S600 65 630 28 S675 45 700 18 L700 190 L0 190Z" fill="url(#fill)"/><path d="M0 145 C35 138 40 120 75 127 S125 95 155 112 S205 128 235 92 S280 106 315 82 S360 98 395 65 S445 80 475 60 S520 78 550 45 S600 65 630 28 S675 45 700 18" fill="none" stroke="#5795ff" strokeWidth="3" strokeLinecap="round"/></svg><div className="chart-x"><span>Dec 20</span><span>Dec 21</span><span>Dec 22</span><span>Dec 23</span><span>Dec 24</span><span>Dec 25</span><span>Dec 26</span></div></div></div></section>
-   <section className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Get things done faster</p></div></div><QuickAction icon="＋" title="New order" desc="Start a new campaign" onClick={()=>go('New Order')}/><QuickAction icon="↗" title="Add funds" desc="Top up your wallet" onClick={()=>go('Add Funds')}/><QuickAction icon="▤" title="Browse services" desc="Explore all services" onClick={()=>go('Services')}/></section></div>
-   <section className="panel recent-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>A quick look at your latest activity</p></div><button className="text-btn" onClick={()=>go('Order History')}>View all orders <span>→</span></button></div><OrderTable rows={orders.slice(0,3)}/></section>
-  </>}
-  {page==='New Order'&&<div className="form-layout"><section className="panel form-panel"><div className="panel-heading"><div><h2>Create an order</h2><p>Choose a service and enter your order details.</p></div><span className="step-pill">STEP 01 / 02</span></div><label className="field-label">1. Select platform</label><div className="platform-picker">{(['Facebook','Instagram','TikTok'] as Platform[]).map(p=><button key={p} onClick={()=>{setPlatform(p);setServiceId(services.find(s=>s.platform===p)!.id);}} className={`platform-choice ${platform===p?'chosen':''}`}><PlatformTag name={p}/><span>{platform===p?'Selected':'Choose'}</span></button>)}</div><label className="field-label" htmlFor="service">2. Select service</label><select id="service" className="input" value={serviceId} onChange={e=>{const s=services.find(x=>x.id===Number(e.target.value))!;setServiceId(s.id);setPlatform(s.platform);}}>{services.filter(s=>s.platform===platform).map(s=><option key={s.id} value={s.id}>{s.name} — #{s.id}</option>)}</select><div className="service-info"><div><span>Service ID</span><b>#{selectedService.id}</b></div><div><span>Rate per 1,000</span><b>{peso(selectedService.rate)}</b></div><div><span>Minimum</span><b>{selectedService.min.toLocaleString()}</b></div><div><span>Maximum</span><b>{selectedService.max.toLocaleString()}</b></div></div><label className="field-label" htmlFor="link">3. Link to your post or profile</label><input id="link" className="input" placeholder="https://www.example.com/your-page"/><label className="field-label" htmlFor="quantity">4. Quantity</label><input id="quantity" className="input" type="number" min={selectedService.min} max={selectedService.max} value={quantity} onChange={e=>setQuantity(e.target.value)}/><small className="field-hint">Enter between {selectedService.min.toLocaleString()} and {selectedService.max.toLocaleString()}.</small><div className="demo-warning">ⓘ Demo mode: orders are not submitted to any provider.</div><button className="primary-btn full-btn" onClick={()=>submitDemo('Order submission')}>Continue · Review order <span>→</span></button></section><aside className="panel summary-panel"><h2>Order summary</h2><p className="muted">Your estimated order details</p><div className="summary-service"><PlatformTag name={platform}/><b>{selectedService.name}</b><small>Service #{selectedService.id}</small></div><div className="summary-line"><span>Quantity</span><b>{(Number(quantity)||0).toLocaleString()}</b></div><div className="summary-line"><span>Rate per 1,000</span><b>{peso(selectedService.rate)}</b></div><div className="summary-line total"><span>Estimated total</span><b>{peso(estimate)}</b></div><div className="summary-note">Final amount is calculated from the selected sample rate. This estimate does not charge your wallet.</div></aside></div>}
-  {page==='Services'&&<section className="panel table-panel"><div className="panel-heading"><div><h2>Service catalogue</h2><p>Explore available sample marketing services.</p></div><span className="count-pill">{services.length} services</span></div><div className="toolbar"><div className="tabs">{['All','Facebook','Instagram','TikTok'].map(t=><button className={filter===t?'selected':''} key={t} onClick={()=>setFilter(t)}>{t}</button>)}</div><input className="search-input" placeholder="⌕  Search services..." value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="service-list">{filteredServices.map(s=><div className="service-row" key={s.id}><div className="service-name"><PlatformTag name={s.platform}/><div><b>{s.name}</b><small>{s.description}</small></div></div><div className="service-meta"><span>#{s.id}</span><b>{peso(s.rate)} <small>/ 1k</small></b></div><button className="outline-btn" onClick={()=>{setPlatform(s.platform);setServiceId(s.id);go('New Order');}}>Order <span>→</span></button></div>)}</div>{filteredServices.length===0&&<div className="empty-state">No matching services found.</div>}</section>}
-  {page==='Order History'&&<section className="panel table-panel"><div className="panel-heading"><div><h2>Order history</h2><p>Review and track your recent orders.</p></div><span className="count-pill">{orders.length} sample orders</span></div><div className="toolbar"><input className="search-input" placeholder="⌕  Search order ID or service..." value={search} onChange={e=>setSearch(e.target.value)}/><select className="select" value={filter} onChange={e=>setFilter(e.target.value)}><option>All</option><option>Completed</option><option>In progress</option><option>Pending</option></select></div><OrderTable rows={orders.filter(o=>(filter==='All'||o.status===filter)&&`${o.id} ${o.service}`.toLowerCase().includes(search.toLowerCase()))}/></section>}
-  {page==='Add Funds'&&<div className="form-layout"><section className="panel form-panel"><div className="panel-heading"><div><h2>Add funds to wallet</h2><p>Choose a top-up amount to preview the process.</p></div></div><div className="demo-warning">ⓘ Payments are not connected. No money can be deposited in this demo.</div><label className="field-label" htmlFor="amount">Amount (PHP)</label><input className="input" id="amount" type="number" min="100" defaultValue="500"/><div className="amount-chips">{[200,500,1000,2000].map(a=><button key={a} onClick={()=>{const el=document.getElementById('amount') as HTMLInputElement;if(el)el.value=String(a);}}>₱{a.toLocaleString()}</button>)}</div><label className="field-label">Payment method</label><div className="payment-option"><span className="payment-logo">₱</span><div><b>Manual payment (placeholder)</b><small>GCash / Maya / Bank transfer — not connected</small></div><span className="radio-dot"/></div><button className="primary-btn full-btn" onClick={()=>submitDemo('Add funds')}>Continue to payment <span>→</span></button></section><aside className="panel summary-panel"><h2>Wallet overview</h2><p className="muted">Demo account balance</p><div className="wallet-total">₱2,450.75</div><span className="wallet-caption">Available balance</span><div className="wallet-divider"/><div className="summary-line"><span>Last top-up</span><b>₱1,000.00</b></div><div className="summary-line"><span>Date</span><b>Dec 18, 2026</b></div></aside></div>}
-  {page==='Support'&&<div className="form-layout"><section className="panel form-panel"><div className="panel-heading"><div><h2>Submit a support ticket</h2><p>Tell us what you need help with.</p></div></div><label className="field-label" htmlFor="topic">Topic</label><select id="topic" className="input"><option>Order concern</option><option>Payment / Add funds</option><option>Account question</option><option>Other</option></select><label className="field-label" htmlFor="subject">Subject</label><input id="subject" className="input" placeholder="Briefly describe your concern"/><label className="field-label" htmlFor="message">Message</label><textarea id="message" className="input textarea" placeholder="Write the details here..."/><button className="primary-btn full-btn" onClick={()=>submitDemo('Support ticket')}>Submit ticket <span>→</span></button></section><aside className="panel summary-panel"><h2>Support centre</h2><p className="muted">We’re here to help you.</p><div className="support-card"><span>◷</span><b>Typical response time</b><small>Within 1 business day (sample)</small></div><div className="support-card"><span>✉</span><b>Email support</b><small>support@example.test</small></div></aside></div>}
-  {page==='Account Settings'&&<section className="panel form-panel settings-panel"><div className="panel-heading"><div><h2>Profile information</h2><p>Manage your demo account details.</p></div></div><div className="settings-avatar"><div className="avatar large">VT</div><div><b>Von Telesforo</b><small>Demo account · Authentication not enabled</small></div></div><div className="settings-fields"><div><label className="field-label">Full name</label><input className="input" defaultValue="Von Telesforo"/></div><div><label className="field-label">Email address</label><input className="input" defaultValue="von@example.test"/></div><div><label className="field-label">Currency</label><input className="input" value="PHP — Philippine Peso" readOnly/></div><div><label className="field-label">Timezone</label><input className="input" value="Asia/Manila (UTC+8)" readOnly/></div></div><div className="demo-warning">ⓘ These are sample profile fields. Sign-in, password changes, and saving are not implemented.</div><button className="primary-btn" onClick={()=>submitDemo('Save profile')}>Save changes</button></section>}
-  <footer className="footer"><span>© 2026 Socmed-Boost. All rights reserved.</span><span><i/> Demo environment · Sample data only</span></footer>
-  </div></main></div>
+export const dynamic = 'force-dynamic';
+
+const messages = {
+  login: 'Sign-in failed. Check your email, password and email confirmation.',
+  validate: 'Enter a valid email address and password.',
+  password: 'Choose a password between 12 and 128 characters.',
+  closed: 'New registration is currently paused while we test email delivery.',
+  signup: 'Registration could not be completed. Please try again later.',
+  sent: 'If registration is available for your address, check your inbox for a confirmation email.',
+  confirm: 'That verification link is invalid or expired. Please request a new registration email or contact support.',
+  verified: 'Email verified. You can now sign in.',
+  signout: 'Unable to sign out. Try again.',
+} as const;
+
+function normalizedEmail(form: FormData) {
+  const raw = form.get('email');
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
 }
-const pageDescriptions:Record<Page,string>={'Dashboard':'Your workspace at a glance.','New Order':'Choose a platform and configure your sample order.','Services':'Browse available social media marketing categories.','Order History':'All your recent order activity in one place.','Add Funds':'Manage your wallet balance and top-up preferences.','Support':'Get help with your orders and account.','Account Settings':'Manage your profile and preferences.'};
-function Stat({label,value,delta,sub,icon,warn=false}:{label:string;value:string;delta:string;sub:string;icon:string;warn?:boolean}){return <div className="panel stat-card"><div className="stat-top"><span>{label}</span><i>{icon}</i></div><div className="stat-value">{value}</div><div className={`stat-bottom ${warn?'warning':''}`}><b>{delta}</b><span>{sub}</span></div></div>}
-function QuickAction({icon,title,desc,onClick}:{icon:string;title:string;desc:string;onClick:()=>void}){return <button className="quick-action" onClick={onClick}><i>{icon}</i><span><b>{title}</b><small>{desc}</small></span><em>→</em></button>}
-function OrderTable({rows}:{rows:typeof orders}){return <div className="table-wrap"><table><thead><tr><th>ORDER ID</th><th>SERVICE</th><th>QUANTITY</th><th>CHARGE</th><th>STATUS</th><th>DATE</th></tr></thead><tbody>{rows.map(o=><tr key={o.id}><td className="order-id">{o.id}</td><td>{o.service}</td><td>{o.qty}</td><td>{peso(o.charge)}</td><td><Badge>{o.status}</Badge></td><td className="date-cell">{o.date}</td></tr>)}</tbody></table>{rows.length===0&&<div className="empty-state">No orders match your search.</div>}</div>}
+
+async function signIn(form: FormData) {
+  'use server';
+  const email = normalizedEmail(form);
+  const password = form.get('password');
+  if (!email || typeof password !== 'string' || !password || password.length > 128) redirect('/?status=validate');
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) redirect('/?status=login');
+  redirect('/');
+}
+
+async function signUp(form: FormData) {
+  'use server';
+  // Registration stays closed until the account owner configures email delivery.
+  if (process.env.SOCMED_ENABLE_SIGNUP !== 'true') redirect('/?mode=register&status=closed');
+  const email = normalizedEmail(form);
+  const password = form.get('password');
+  const rawName = form.get('display_name');
+  const displayName = typeof rawName === 'string' ? rawName.trim().slice(0, 80) : '';
+  if (!email || !displayName || typeof password !== 'string') redirect('/?mode=register&status=validate');
+  if (password.length < 12 || password.length > 128) redirect('/?mode=register&status=password');
+  const supabase = await createServerSupabase();
+  const { error, data } = await supabase.auth.signUp({
+    email, password, options: { emailRedirectTo: siteUrl + '/auth', data: { display_name: displayName } },
+  });
+  if (error) redirect('/?mode=register&status=signup');
+  if (data.session) {
+    // The project must require verified email. Never grant access through this path.
+    await supabase.auth.signOut({ scope: 'local' });
+    redirect('/?mode=register&status=signup');
+  }
+  redirect('/?status=sent');
+}
+
+async function signOut() {
+  'use server';
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) redirect('/?status=signout');
+  redirect('/');
+}
+
+export default async function Home({ searchParams }: {
+  searchParams: Promise<{ mode?: string; status?: string }>;
+}) {
+  const params = await searchParams;
+  if (!authConfigured()) {
+    return <main className="min-h-screen flex items-center justify-center px-5"><section className="panel p-8 w-full max-w-md"><h1 className="text-2xl font-bold">Socmed-Boost</h1><p className="muted mt-4">Account access is temporarily unavailable. Please contact the site owner.</p></section></main>;
+  }
+  const supabase = await createServerSupabase();
+  const { data: { user } } = await supabase.auth.getUser();
+  // Server-side validation is the gate, not a browser flag or an unverified session.
+  if (user?.email_confirmed_at && user.email) {
+    const metadataName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name.trim().slice(0, 80) : '';
+    const { data: profile } = await supabase.from('socmed_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+    const name = profile?.display_name || metadataName || user.email.split('@')[0];
+    return <>
+      {params.status === 'signout' && <div role="alert" className="demo-warning fixed top-2 right-2 z-50">{messages.signout}</div>}
+      <Dashboard name={name} email={user.email} logoutAction={signOut}/>
+    </>;
+  }
+
+  const registration = params.mode === 'register';
+  const enabled = process.env.SOCMED_ENABLE_SIGNUP === 'true';
+  const message = typeof params.status === 'string' && Object.hasOwn(messages, params.status)
+    ? messages[params.status as keyof typeof messages] : undefined;
+  return (
+    <main className="min-h-screen flex flex-col items-center justify-center px-5 py-10">
+      <section className="panel w-full max-w-md p-6 sm:p-8 shadow-lg">
+        <div className="brand !p-0 mb-8">
+          <div className="brand-mark">S<span>.</span></div>
+          <div><strong>socmed<span>-boost</span></strong><small>CUSTOMER PORTAL</small></div>
+        </div>
+        <h1 className="text-2xl font-bold mb-2">{registration ? 'Create your account' : 'Sign in to Socmed-Boost'}</h1>
+        <p className="muted mb-6">Account access is live for testing. Marketing services, orders and wallet balances remain demonstrations.</p>
+        {message && <div className="demo-warning mb-5" role="status">{message}</div>}
+        {registration && !enabled ? (
+          <><div className="demo-warning my-6">New customer registration is not open yet. We are setting up email verification.</div><Link className="primary-btn full-btn block text-center" href="/">Back to sign in</Link></>
+        ) : (
+          <form action={registration ? signUp : signIn}>
+            {registration && <><label className="field-label" htmlFor="display_name">Full name</label><input id="display_name" name="display_name" className="input" autoComplete="name" required maxLength={80}/></>}
+            <label className="field-label" htmlFor="email">Email address</label>
+            <input id="email" name="email" type="email" className="input" placeholder="you@example.com" autoComplete="email" required maxLength={254}/>
+            <label className="field-label" htmlFor="password">Password</label>
+            <input id="password" name="password" type="password" className="input" placeholder={registration ? 'At least 12 characters' : 'Enter your password'} autoComplete={registration ? 'new-password' : 'current-password'} required minLength={registration ? 12 : 1} maxLength={128}/>
+            <button type="submit" className="primary-btn full-btn mt-6">{registration ? 'Create account' : 'Sign in'} <span aria-hidden>→</span></button>
+          </form>
+        )}
+        {registration ? <p className="muted text-center mt-6">Already registered? <Link className="underline text-blue-300" href="/">Sign in</Link></p> : <p className="muted text-center mt-6">New customer? <Link className="underline text-blue-300" href="/?mode=register">Create account</Link></p>}
+        <p className="muted text-xs text-center mt-6">Testing only. Do not deposit money or enter payment details.</p>
+      </section>
+    </main>
+  );
+}
