@@ -122,9 +122,9 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
               {data ? data.total_orders === 0 ?
                 <Empty icon="◷" title="No orders yet" detail="Your order history is empty."/> :
                 <div style={{marginTop:20}}>
-                  <Breakdown label="Completed" value={data.completed_orders} total={data.total_orders} color="#3ac99a"/>
-                  <Breakdown label="Pending and in progress" value={data.active_orders} total={data.total_orders} color="#5798ff"/>
-                  <Breakdown label="Other statuses" value={data.total_orders-data.completed_orders-data.active_orders} total={data.total_orders} color="#8492aa"/>
+                  <Breakdown label="Completed" value={data.completed_orders} total={data.total_orders} color="var(--green)"/>
+                  <Breakdown label="Pending and in progress" value={data.active_orders} total={data.total_orders} color="var(--blue)"/>
+                  <Breakdown label="Other statuses" value={data.total_orders-data.completed_orders-data.active_orders} total={data.total_orders} color="var(--gold-dark)"/>
                 </div> : <Empty icon="!" title="Activity unavailable" detail="Reload the page to try again."/>}
             </section>
             <section className="panel quick-panel">
@@ -172,13 +172,13 @@ function QuickAction({icon,title,desc,onClick}:{icon:string;title:string;desc:st
 }
 function Empty({icon,title,detail}:{icon:string;title:string;detail?:string}) {
   return <div className="empty-state" style={{padding:'34px 16px'}}>
-    <div aria-hidden style={{border:'1px solid #2c4265',background:'#1a3154',borderRadius:13,color:'#8ab7ff',width:44,height:44,display:'grid',placeItems:'center',fontSize:22,margin:'0 auto 15px'}}>{icon}</div>
-    <strong style={{color:'#dce5f3',display:'block',fontSize:14,marginBottom:7}}>{title}</strong>
+    <div aria-hidden className="empty-icon">{icon}</div>
+    <strong>{title}</strong>
     {detail&&<p style={{margin:0,lineHeight:1.6}}>{detail}</p>}
   </div>;
 }
 function Breakdown({label,value,total,color}:{label:string;value:number;total:number;color:string}) {
-  return <div style={{margin:'14px 0'}}><div className="summary-line" style={{padding:'0 0 7px'}}><span>{label}</span><b>{count(value)}</b></div><div role="img" aria-label={`${label}: ${value} of ${total}`} style={{height:8,borderRadius:8,background:'#0e1729',overflow:'hidden'}}><div style={{width:`${value/total*100}%`,height:'100%',background:color}}/></div></div>;
+  return <div style={{margin:'14px 0'}}><div className="summary-line" style={{padding:'0 0 7px'}}><span>{label}</span><b>{count(value)}</b></div><div role="img" aria-label={`${label}: ${value} of ${total}`} className="breakdown-track"><div style={{width:`${value/total*100}%`,height:'100%',background:color}}/></div></div>;
 }
 function OrderTable({rows,emptyTitle}:{rows:CustomerOrder[];emptyTitle:string}) {
   if(!rows.length)return <Empty icon="▤" title={emptyTitle}/>;
