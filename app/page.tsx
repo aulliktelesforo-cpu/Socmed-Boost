@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import Dashboard, { type CustomerDashboardData, type CustomerOrder, type OrderStatus } from './dashboard';
 import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
@@ -6,6 +7,7 @@ import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 export const dynamic = 'force-dynamic';
 
 const messages = {
+  request: 'Request not allowed. Open the configured website directly and try again.',
   login: 'Sign-in failed. Check your email, password and email confirmation.',
   validate: 'Enter a valid email address and password.',
   password: 'Choose a password between 12 and 128 characters.',
@@ -23,8 +25,15 @@ function normalizedEmail(form: FormData) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
 }
 
+async function requireTrustedOrigin() {
+  // The Next Server Action host check is retained; additionally reject missing
+  // or non-production Origin headers for these account-changing actions.
+  if ((await headers()).get('origin') !== new URL(siteUrl).origin) redirect('/?status=request');
+}
+
 async function signIn(form: FormData) {
   'use server';
+  await requireTrustedOrigin();
   const email = normalizedEmail(form);
   const password = form.get('password');
   if (!email || typeof password !== 'string' || !password || password.length > 128) redirect('/?status=validate');
@@ -36,6 +45,7 @@ async function signIn(form: FormData) {
 
 async function signUp(form: FormData) {
   'use server';
+  await requireTrustedOrigin();
   // Registration stays closed until the account owner configures email delivery.
   if (process.env.SOCMED_ENABLE_SIGNUP !== 'true') redirect('/?mode=register&status=closed');
   const email = normalizedEmail(form);
@@ -59,6 +69,7 @@ async function signUp(form: FormData) {
 
 async function signOut() {
   'use server';
+  await requireTrustedOrigin();
   const supabase = await createServerSupabase();
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) redirect('/?status=signout');
@@ -119,7 +130,7 @@ export default async function Home({ searchParams }: {
       // Missing records and service errors must never be presented as a zero balance.
     }
     return <>
-      {params.status === 'signout' && <div role="alert" className="demo-warning fixed top-2 right-2 z-50">{messages.signout}</div>}
+      {(params.status === 'signout' || params.status === 'request') && <div role="alert" className="demo-warning fixed top-2 right-2 z-50">{messages[params.status]}</div>}
       <Dashboard name={name} email={user.email} data={dashboardData} isAdmin={!!process.env.SOCMED_ADMIN_USER_ID && user.id===process.env.SOCMED_ADMIN_USER_ID} logoutAction={signOut}/>
     </>;
   }
