@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import Dashboard from './dashboard';
+import Dashboard, { type CustomerDashboardData, type CustomerOrder, type OrderStatus } from './dashboard';
 import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -65,6 +65,38 @@ async function signOut() {
   redirect('/');
 }
 
+
+const orderStatuses = new Set<OrderStatus>(['pending','in_progress','completed','cancelled','partial','failed']);
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+function whole(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+function parseDashboard(value: unknown): CustomerDashboardData | null {
+  const d = record(value);
+  if (!d) return null;
+  const {wallet_balance_minor,total_orders,active_orders,completed_orders,total_spent_minor,orders} = d;
+  // Phase 3 must never display unverified monetary amounts as usable funds.
+  if (wallet_balance_minor !== 0 || total_spent_minor !== 0 ||
+    !whole(total_orders) || !whole(active_orders) || !whole(completed_orders) ||
+    active_orders + completed_orders > total_orders || !Array.isArray(orders) ||
+    orders.length !== Math.min(50,total_orders)) return null;
+  const history: CustomerOrder[] = [];
+  const ids = new Set<string>();
+  for (const row of orders) {
+    const o = record(row);
+    if (!o || typeof o.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.id) || ids.has(o.id) ||
+      typeof o.service_name !== 'string' || !o.service_name.trim() || o.service_name.length > 480 ||
+      !whole(o.quantity) || !o.quantity || o.charge_minor !== 0 ||
+      typeof o.status !== 'string' || !orderStatuses.has(o.status as OrderStatus) ||
+      typeof o.created_at !== 'string' || !Number.isFinite(Date.parse(o.created_at))) return null;
+    ids.add(o.id);
+    history.push({id:o.id,service_name:o.service_name,quantity:o.quantity,charge_minor:o.charge_minor,status:o.status as OrderStatus,created_at:o.created_at});
+  }
+  return {wallet_balance_minor,total_orders,active_orders,completed_orders,total_spent_minor,orders:history};
+}
+
 export default async function Home({ searchParams }: {
   searchParams: Promise<{ mode?: string; status?: string }>;
 }) {
@@ -79,9 +111,16 @@ export default async function Home({ searchParams }: {
     const metadataName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name.trim().slice(0, 80) : '';
     const { data: profile } = await supabase.from('socmed_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
     const name = profile?.display_name || metadataName || user.email.split('@')[0];
+    let dashboardData: CustomerDashboardData | null = null;
+    try {
+      const { data, error } = await supabase.rpc('socmed_customer_dashboard');
+      if (!error) dashboardData = parseDashboard(data);
+    } catch {
+      // Missing records and service errors must never be presented as a zero balance.
+    }
     return <>
       {params.status === 'signout' && <div role="alert" className="demo-warning fixed top-2 right-2 z-50">{messages.signout}</div>}
-      <Dashboard name={name} email={user.email} logoutAction={signOut}/>
+      <Dashboard name={name} email={user.email} data={dashboardData} isAdmin={!!process.env.SOCMED_ADMIN_USER_ID && user.id===process.env.SOCMED_ADMIN_USER_ID} logoutAction={signOut}/>
     </>;
   }
 
@@ -97,7 +136,7 @@ export default async function Home({ searchParams }: {
           <div><strong>socmed<span>-boost</span></strong><small>CUSTOMER PORTAL</small></div>
         </div>
         <h1 className="text-2xl font-bold mb-2">{registration ? 'Create your account' : 'Sign in to Socmed-Boost'}</h1>
-        <p className="muted mb-6">Account access is live for testing. Marketing services, orders and wallet balances remain demonstrations.</p>
+        <p className="muted mb-6">Account access is live for testing. Customer services, orders and deposits are not available yet.</p>
         {message && <div className="demo-warning mb-5" role="status">{message}</div>}
         {registration && !enabled ? (
           <><div className="demo-warning my-6">New customer registration is not open yet. We are setting up email verification.</div><Link className="primary-btn full-btn block text-center" href="/">Back to sign in</Link></>
