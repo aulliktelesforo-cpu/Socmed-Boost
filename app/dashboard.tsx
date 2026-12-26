@@ -83,8 +83,9 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         <p>{group}</p>{nav.filter(n=>n.group===group).map(item=><button key={item.label} onClick={()=>go(item.label)} className={`nav-item ${page===item.label?'active':''}`} aria-current={page===item.label?'page':undefined}>
           <span className="nav-icon" aria-hidden>{item.icon}</span>{item.label}
         </button>)}
+        {group==='ACCOUNT'&&<a href="/wallet" className="nav-item"><span className="nav-icon" aria-hidden>◈</span>Test credits</a>}
       </div>)}
-      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a></div>}
+      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a></div>}
       <div className="sidebar-bottom">
         <form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'100%',marginTop:12}}>Sign out</button></form>
         <small>Socmed-Boost · Testing</small>
@@ -145,7 +146,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         {page==='Add Funds'&&<section className="panel summary-panel" style={{maxWidth:580}}>
           <h2>Wallet overview</h2><p className="muted">Balance recorded for your account</p>
           <div className="wallet-total" style={{overflowWrap:'anywhere'}}>{wallet}</div><span className="wallet-caption">PHP wallet</span>
-          <div className="wallet-divider"/><Empty icon="↗" title="Deposits are disabled" detail="Do not transfer money. Payment processing and wallet transactions are not available yet."/>
+          <div className="wallet-divider"/><Empty icon="↗" title="Deposits are disabled" detail="Do not transfer money. Real payment processing and wallet transactions are not available yet."/><div className="summary-note" style={{fontSize:11}}><b>Separate testing balance</b><p style={{margin:'6px 0 10px'}}>Test credits have no cash value. They do not change your PHP wallet or enable orders.</p><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div>
         </section>}
         {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support tickets are disabled" detail="The support centre is not connected yet. No ticket will be submitted."/></section>}
         {page==='Account Settings'&&<section className="panel form-panel settings-panel">
