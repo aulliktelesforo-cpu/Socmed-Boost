@@ -36,7 +36,7 @@ const descriptions: Record<Page, string> = {
   'New Order': 'Order submission is not available yet.',
   Services: 'Customer services are not published yet.',
   'Order History': 'Review orders associated with your account.',
-  'Add Funds': 'View your wallet balance.',
+  'Add Funds': 'Check your real wallet and try automatic top-ups in the sandbox.',
   Support: 'Customer support is being prepared.',
   'Account Settings': 'Your verified account information.',
 };
@@ -84,9 +84,10 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
           <span className="nav-icon" aria-hidden>{item.icon}</span>{item.label}
         </button>)}
         {group==='ACCOUNT'&&<a href="/wallet" className="nav-item"><span className="nav-icon" aria-hidden>◈</span>Test credits</a>}
+        {group==='ACCOUNT'&&<a href="/test-payments" className="nav-item"><span className="nav-icon" aria-hidden>↗</span>Test payments</a>}
         {group==='WORKSPACE'&&<a href="/test-orders" className="nav-item"><span className="nav-icon" aria-hidden>◷</span>Test orders</a>}
       </div>)}
-      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a><a className="nav-item" href="/test-orders?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test order manager</a></div>}
+      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a><a className="nav-item" href="/test-orders?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test order manager</a><a className="nav-item" href="/test-payments?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test payment manager</a></div>}
       <div className="sidebar-bottom">
         <form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'100%',marginTop:12}}>Sign out</button></form>
         <small>Socmed-Boost · Testing</small>
@@ -148,7 +149,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         {page==='Add Funds'&&<section className="panel summary-panel" style={{maxWidth:580}}>
           <h2>Wallet overview</h2><p className="muted">Balance recorded for your account</p>
           <div className="wallet-total" style={{overflowWrap:'anywhere'}}>{wallet}</div><span className="wallet-caption">PHP wallet</span>
-          <div className="wallet-divider"/><Empty icon="↗" title="Deposits are disabled" detail="Do not transfer money. Real payment processing and wallet transactions are not available yet."/><div className="summary-note" style={{fontSize:11}}><b>Separate testing balance</b><p style={{margin:'6px 0 10px'}}>Test credits have no cash value. They do not change your PHP wallet or pay for orders. Simulated orders do not debit TC.</p><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div>
+          <div className="wallet-divider"/><Empty icon="↗" title="Real deposits are disabled" detail="Do not transfer money. Real payment processing is not available yet. You can try automatic Add Funds with a mock payment instead."/><div className="summary-note" style={{fontSize:11}}><b>Automatic Add Funds — sandbox</b><p style={{margin:'6px 0 10px'}}>Use a fictional payment to add test credits automatically. No real payment or e-wallet is connected. Test credits cannot pay for orders or be withdrawn.</p><a className="outline-btn" style={{display:'block',textAlign:'center',marginBottom:12}} href="/test-payments?view=new">Try automatic Add Funds →</a><div style={{display:'flex',flexWrap:'wrap',gap:12}}><a href="/test-payments" className="text-blue-300 underline">Test payment history</a><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div></div>
         </section>}
         {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support tickets are disabled" detail="The support centre is not connected yet. No ticket will be submitted."/></section>}
         {page==='Account Settings'&&<section className="panel form-panel settings-panel">
