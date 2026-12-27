@@ -4,6 +4,8 @@ import Link from 'next/link';
 import Dashboard, { type CustomerDashboardData, type CustomerOrder, type OrderStatus } from './dashboard';
 import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 
+import { allowsAccess, readMfaState } from '@/lib/mfa';
+
 export const dynamic = 'force-dynamic';
 
 const messages = {
@@ -119,6 +121,7 @@ export default async function Home({ searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   // Server-side validation is the gate, not a browser flag or an unverified session.
   if (user?.email_confirmed_at && user.email) {
+    if (!allowsAccess(await readMfaState(supabase))) redirect('/mfa');
     const metadataName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name.trim().slice(0, 80) : '';
     const { data: profile } = await supabase.from('socmed_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
     const name = profile?.display_name || metadataName || user.email.split('@')[0];
