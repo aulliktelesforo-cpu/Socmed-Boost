@@ -14,7 +14,12 @@ export async function readMfaState(db: Pick<SupabaseClient, 'auth'>): Promise<Mf
     const { currentLevel, nextLevel } = data;
     if ((currentLevel !== 'aal1' && currentLevel !== 'aal2') ||
         (nextLevel !== 'aal1' && nextLevel !== 'aal2')) return null;
-    return { currentLevel, nextLevel };
+    // The SDK's open-ended assurance-level type is wider than MfaState.
+    // Map only the two validated literals to the closed application type.
+    return {
+      currentLevel: currentLevel === 'aal2' ? 'aal2' : 'aal1',
+      nextLevel: nextLevel === 'aal2' ? 'aal2' : 'aal1',
+    };
   } catch { return null; }
 }
 
