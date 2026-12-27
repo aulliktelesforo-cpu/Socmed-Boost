@@ -60,7 +60,7 @@ function accountPage(a:Account){
 <button type="submit">Change password and sign out</button></form></section>
 <section class="panel"><h2>Sign out all devices</h2><p>End your current sign-in and revoke refresh tokens for your other sessions. Already-issued access tokens may remain valid until they expire.</p>
 <form method="post" action="${BASE}" enctype="application/x-www-form-urlencoded"><input type="hidden" name="action" value="global-signout">${binding}<label class="check"><input type="checkbox" name="confirm" value="yes" required> I want to sign out of every device, including this one.</label><button type="submit" class="secondary">Sign out all devices</button></form></section>
-<section class="panel"><h2>Additional security</h2><p>Protect your sign-in with Google Authenticator (customer pilot).</p><a class="btn secondary" href="/mfa">Two-factor authentication</a><p class="hint">Email address updates and forgotten-password recovery are not yet available. Use <a href="/support">private support</a> for account questions. Never include your password or security codes.</p></section>`);
+<section class="panel"><h2>Additional security</h2><p>Protect your sign-in with Google Authenticator (private testing).</p><a class="btn secondary" href="/mfa">Two-factor authentication</a><p class="hint">Email address updates and forgotten-password recovery are not yet available. Use <a href="/support">private support</a> for account questions. Never include your password or security codes.</p></section>`);
 }
 async function parseBody(req:NextRequest):Promise<URLSearchParams|null>{
   const type=req.headers.get('content-type')?.split(';')[0].trim().toLowerCase();

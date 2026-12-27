@@ -8,7 +8,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-const BASE = '/mfa';
 const MAX_BODY = 8192;
 const HEADERS = {
   'Content-Type':'text/html; charset=utf-8',
@@ -52,7 +51,7 @@ async function parseBody(req:NextRequest):Promise<URLSearchParams|null>{
 function exact(fields:URLSearchParams,keys:string[]){return Array.from(fields.keys()).length===keys.length&&keys.every(key=>fields.has(key));}
 
 type Factor = { id:string; factor_type:string; status:'verified'|'unverified'; name?:string };
-type Account = { db:Db; id:string; email:string; state:NonNullable<Awaited<ReturnType<typeof readMfaState>>>; verified:Factor[]; pending:Factor[]; pilot:boolean };
+type Account = { db:Db; id:string; email:string; state:NonNullable<Awaited<ReturnType<typeof readMfaState>>>; verified:Factor[]; pending:Factor[]; enrollmentAllowed:boolean; owner:boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function notice(title:string,message:string,status=400){
   return render(title,`<h1>${esc(title)}</h1><p class="info error" role="alert">${esc(message)}</p><a class="btn secondary" href="/mfa">Return to authenticator settings</a><a class="btn secondary" href="/">Sign in / dashboard</a>`,status);
@@ -77,15 +76,23 @@ async function authorize():Promise<Account|Response>{
     const pending=all.filter(f=>f.status==='unverified');
     // A race or mismatched factor response must not open the enrollment flow.
     if((state.nextLevel==='aal2') !== (verified.length>0))return unavailable();
-    // Reuse the existing database-approved sandbox customer predicate.
-    // AAL1 with an existing verified factor cannot call this RPC.
-    let pilot=false;
-    const owner=process.env.SOCMED_ADMIN_USER_ID;
-    if(owner&&uuid.test(owner)&&owner!==user.id&&allowsAccess(state)){
+    // Enrollment stays within the database-approved sandbox accounts.
+    // For the owner, also require the exact server-configured ID and the
+    // existing database owner pricing gate. AAL1 with any verified factor
+    // cannot enroll, confirm pending setup, or discard any factor.
+    let enrollmentAllowed=false;
+    const ownerId=process.env.SOCMED_ADMIN_USER_ID;
+    const owner=!!ownerId&&uuid.test(ownerId)&&ownerId===user.id;
+    if(ownerId&&uuid.test(ownerId)&&allowsAccess(state)){
       const gate=await db.rpc('socmed_demo_order_catalog');
-      pilot=!gate.error&&Array.isArray(gate.data);
+      enrollmentAllowed=!gate.error&&Array.isArray(gate.data);
+      if(enrollmentAllowed){
+        const pricing=await db.from('socmed_catalog_pricing').select('id').eq('id',1).maybeSingle();
+        // The configured owner identity and database owner role must agree.
+        enrollmentAllowed=!pricing.error&&(owner?pricing.data?.id===1:pricing.data===null);
+      }
     }
-    return {db,id:user.id,email:user.email,state,verified,pending,pilot};
+    return {db,id:user.id,email:user.email,state,verified,pending,enrollmentAllowed,owner};
   }catch{return unavailable();}
 }
 function form(a:Account,action:string,body:string,factor?:string){
@@ -96,7 +103,7 @@ function codeForm(a:Account,f:Factor,action:'verify'|'confirm',label:string){
 }
 function signout(a:Account){return form(a,'signout','<button type="submit" class="secondary">Sign out of this device</button>');}
 function canEnroll(a:Account){
-  return a.pilot&&allowsAccess(a.state)&&a.verified.length<2&&a.verified.every(f=>f.factor_type==='totp');
+  return a.enrollmentAllowed&&allowsAccess(a.state)&&a.verified.length<2&&a.verified.every(f=>f.factor_type==='totp');
 }
 function settings(a:Account){
   const active=a.verified.filter(f=>f.factor_type==='totp');
@@ -113,12 +120,15 @@ function settings(a:Account){
       enrollment=`<section class="panel"><h2>${active.length?'Add backup authenticator':'Set up Google Authenticator'}</h2><p>${active.length?'Use a separate device for the backup.':'Install Google Authenticator on your phone first.'} Keep a secure offline copy of each setup key. There is no email recovery or recovery-code feature in this test.</p>${form(a,'enroll','<label>Current password<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><label class="check"><input type="checkbox" name="ack" value="yes" required> I understand that losing access to all authenticators can lock me out. I will save the setup key securely.</label><button type="submit">Generate setup key</button>')}</section>`;
     }
   }else{
-    enrollment='<p class="info">New setup is limited to the approved test customer, with up to two TOTP factors. Owner enrollment and verified-factor removal are not available in this pilot.</p>';
+    enrollment='<p class="info">Setup is limited to approved private test accounts, with up to two TOTP factors. Removal of verified authenticators and automatic account recovery are not available.</p>';
   }
-  return render('Two-factor authentication',`<h1>Two-factor authentication</h1><p>Google Authenticator · time-based codes</p><section class="panel"><h2>Authenticator status</h2><p class="info ${active.length?'success':''}" role="status">${active.length?`Enabled · ${active.length} verified authenticator${active.length===1?'':'s'}`:'Not enabled'}</p><p>${active.length?'Your sign-in will require an authenticator code after your password.':'Your existing password sign-in is unchanged until setup is verified.'}</p></section>${enrollment}<a class="btn secondary" href="/account">Return to account settings</a>${signout(a)}`);
+  return render('Two-factor authentication',`<h1>Two-factor authentication</h1><p>Google Authenticator · time-based codes</p>${a.owner?'<div class="info"><strong>Owner account.</strong> Keep both setup keys offline and add a backup on your second phone before signing out. Never delete a working authenticator.</div>':''}<section class="panel"><h2>Authenticator status</h2><p class="info ${active.length?'success':''}" role="status">${active.length?`Enabled · ${active.length} verified authenticator${active.length===1?'':'s'}`:'Not enabled'}</p><p>${active.length?'Your sign-in will require an authenticator code after your password.':'Your existing password sign-in is unchanged until setup is verified.'}</p></section>${enrollment}<a class="btn secondary" href="/account">Return to account settings</a>${signout(a)}`);
 }
 function setupPage(a:Account,f:Factor,secret:string){
-  return render('Add your authenticator',`<h1>Add Google Authenticator</h1><section class="panel"><h2>1. Save the setup key</h2><p class="info">This secret is shown only now. Save it securely offline. Never share it, screenshot it for support, or send it in chat.</p><label>Setup key<input readonly value="${esc(secret)}" autocomplete="off" spellcheck="false"></label><h2>2. Add the key on your phone</h2><ol><li>Open Google Authenticator.</li><li>Tap +, then Enter a setup key.</li><li>Account name: Socmed-Boost${a.verified.length?' backup':' primary'}.</li><li>Enter the key exactly and choose Time based.</li><li>Tap Add. Return here and enter the current six-digit code.</li></ol></section><section class="panel"><h2>3. Confirm setup</h2>${codeForm(a,f,'confirm','Confirm authenticator')}</section><a class="btn secondary" href="/mfa">Return to settings</a>`);
+  return render('Add your authenticator',`<h1>Add Google Authenticator</h1><section class="panel"><h2>1. Save the setup key</h2><p class="info">This secret is shown only now. Save it securely offline. Never share it, screenshot it for support, or send it in chat.</p><label>Setup key<input readonly value="${esc(secret)}" autocomplete="off" spellcheck="false"></label><h2>2. Add the key on your phone</h2><ol><li>Open Google Authenticator.</li><li>Tap +, then Enter a setup key.</li><li>Account name: ${esc(factorName(a))}.</li><li>Enter the key exactly and choose Time based.</li><li>Tap Add. Return here and enter the current six-digit code.</li></ol></section><section class="panel"><h2>3. Confirm setup</h2>${codeForm(a,f,'confirm','Confirm authenticator')}</section><a class="btn secondary" href="/mfa">Return to settings</a>`);
+}
+function factorName(a:Account){
+  return 'Socmed-Boost'+(a.owner?' owner':'')+(a.verified.length?' backup':' primary');
 }
 async function provePassword(a:Account,password:string){
   // Isolated non-persisting client. Never replace the browser's live session
@@ -154,13 +164,13 @@ export async function POST(req:NextRequest){
       return error?unavailable():redirect('/');
     }
     if(action==='enroll'){
-      if(!canEnroll(a)||a.pending.length||fields.get('ack')!=='yes')return notice('Setup not allowed','Only eligible pilot customers can begin setup. Complete or discard any unfinished setup first.',403);
+      if(!canEnroll(a)||a.pending.length||fields.get('ack')!=='yes')return notice('Setup not allowed','Only eligible private test accounts can begin setup. Complete or discard any unfinished setup first.',403);
       if(!await provePassword(a,fields.get('password')!))return notice('Password not confirmed','Check your current password and try again.',403);
       // Repeat the fresh account/factor checks after the password proof.
       const latest=await authorize();
       if(latest instanceof Response)return latest;
       if(latest.id!==a.id||!canEnroll(latest)||latest.pending.length)return notice('Setup not allowed','Your account or factor status changed. Reopen settings.',409);
-      const {data,error}=await latest.db.auth.mfa.enroll({factorType:'totp',friendlyName:latest.verified.length?'Socmed-Boost backup':'Socmed-Boost primary'});
+      const {data,error}=await latest.db.auth.mfa.enroll({factorType:'totp',friendlyName:factorName(latest)});
       if(error||!data||data.type!=='totp'||!uuid.test(data.id)||typeof data.totp?.secret!=='string'||!(/^[A-Z2-7]{16,128}={0,6}$/i.test(data.totp.secret)))return unavailable();
       return setupPage(latest,{id:data.id,status:'unverified',factor_type:'totp'},data.totp.secret);
     }
