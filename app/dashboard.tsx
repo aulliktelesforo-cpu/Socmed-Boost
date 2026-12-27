@@ -37,7 +37,7 @@ const descriptions: Record<Page, string> = {
   Services: 'Customer services are not published yet.',
   'Order History': 'Review orders associated with your account.',
   'Add Funds': 'Check your real wallet and try automatic top-ups in the sandbox.',
-  Support: 'Customer support is being prepared.',
+  Support: 'Open and review private support tickets.',
   'Account Settings': 'Your verified account information.',
 };
 const statusLabels: Record<OrderStatus, string> = {
@@ -65,7 +65,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
   const history = data?.orders ?? [];
   const matches = history.filter(o => (filter === 'All' || o.status === filter) &&
     (o.id + ' ' + o.service_name).toLowerCase().includes(search.trim().toLowerCase()));
-  function go(next:Page) { setPage(next); setMobileOpen(false); setSearch(''); setFilter('All'); }
+  function go(next:Page) { if(next==='Support'){window.location.assign('/support');return;} setPage(next); setMobileOpen(false); setSearch(''); setFilter('All'); }
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileOpen?'open':''}`} style={{overflowY:'auto'}}>
@@ -87,7 +87,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
         {group==='ACCOUNT'&&<a href="/test-payments" className="nav-item"><span className="nav-icon" aria-hidden>↗</span>Test payments</a>}
         {group==='WORKSPACE'&&<a href="/test-orders" className="nav-item"><span className="nav-icon" aria-hidden>◷</span>Test orders</a>}
       </div>)}
-      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a><a className="nav-item" href="/test-orders?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test order manager</a><a className="nav-item" href="/test-payments?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test payment manager</a></div>}
+      {isAdmin&&<div className="nav-group"><p>ADMIN</p><a className="nav-item" href="/admin/catalog"><span className="nav-icon" aria-hidden>▤</span>Service manager</a><a className="nav-item" href="/admin/provider"><span className="nav-icon" aria-hidden>◈</span>Provider connection</a><a className="nav-item" href="/wallet?mode=admin"><span className="nav-icon" aria-hidden>◈</span>Wallet manager</a><a className="nav-item" href="/test-orders?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test order manager</a><a className="nav-item" href="/test-payments?mode=admin"><span className="nav-icon" aria-hidden>▤</span>Test payment manager</a><a className="nav-item" href="/support?mode=admin"><span className="nav-icon" aria-hidden>◇</span>Support ticket manager</a></div>}
       <div className="sidebar-bottom">
         <form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'100%',marginTop:12}}>Sign out</button></form>
         <small>Socmed-Boost · Testing</small>
@@ -151,7 +151,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
           <div className="wallet-total" style={{overflowWrap:'anywhere'}}>{wallet}</div><span className="wallet-caption">PHP wallet</span>
           <div className="wallet-divider"/><Empty icon="↗" title="Real deposits are disabled" detail="Do not transfer money. Real payment processing is not available yet. You can try automatic Add Funds with a mock payment instead."/><div className="summary-note" style={{fontSize:11}}><b>Automatic Add Funds — sandbox</b><p style={{margin:'6px 0 10px'}}>Use a fictional payment to add test credits automatically. No real payment or e-wallet is connected. Test credits cannot pay for orders or be withdrawn.</p><a className="outline-btn" style={{display:'block',textAlign:'center',marginBottom:12}} href="/test-payments?view=new">Try automatic Add Funds →</a><div style={{display:'flex',flexWrap:'wrap',gap:12}}><a href="/test-payments" className="text-blue-300 underline">Test payment history</a><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div></div>
         </section>}
-        {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support tickets are disabled" detail="The support centre is not connected yet. No ticket will be submitted."/></section>}
+        {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support centre" detail="Submit or review private support tickets."/><a className="outline-btn" href="/support">Open support centre</a></section>}
         {page==='Account Settings'&&<section className="panel form-panel settings-panel">
           <div className="panel-heading"><div><h2>Profile information</h2><p>Your verified account details.</p></div></div>
           <div className="settings-avatar"><div className="avatar large">{initials}</div><div style={{minWidth:0,overflowWrap:'anywhere'}}><b>{name}</b><small>Verified account</small></div></div>
