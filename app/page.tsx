@@ -5,6 +5,7 @@ import Dashboard, { type CustomerDashboardData, type CustomerOrder, type OrderSt
 import { authConfigured, createServerSupabase, siteUrl } from '@/lib/supabase';
 
 import { allowsAccess, readMfaState } from '@/lib/mfa';
+import { googleCallbackUrl, googlePilotEnabled, validatedGoogleAuthorizeUrl } from '@/lib/google-oauth';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,8 @@ const messages = {
   confirm: 'That verification link is invalid or expired. Please request a new registration email or contact support.',
   verified: 'Email verified. You can now sign in.',
   signout: 'Unable to sign out. Try again.',
+  googleClosed: 'Google sign-in is currently unavailable. Use your existing password.',
+  google: 'Google sign-in could not be completed. Use your existing password or contact the site owner privately.',
 } as const;
 
 function normalizedEmail(form: FormData) {
@@ -43,6 +46,30 @@ async function signIn(form: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) redirect('/?status=login');
   redirect('/');
+}
+
+async function signInWithGoogle() {
+  'use server';
+  await requireTrustedOrigin();
+  if (!googlePilotEnabled()) redirect('/?status=googleClosed');
+  const supabase = await createServerSupabase();
+  let destination: string | null = null;
+  try {
+    const current = await supabase.auth.getUser();
+    if (!current.data.user && (!current.error || current.error.name === 'AuthSessionMissingError')) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: googleCallbackUrl(),
+          queryParams: { prompt: 'select_account' },
+          skipBrowserRedirect: true,
+        },
+      });
+      if (!error) destination = validatedGoogleAuthorizeUrl(data.url);
+    }
+  } catch { /* Never reveal provider errors or tokens. */ }
+  if (!destination) redirect('/?status=google');
+  redirect(destination);
 }
 
 async function signUp(form: FormData) {
@@ -164,6 +191,10 @@ export default async function Home({ searchParams }: {
             <button type="submit" className="primary-btn full-btn mt-6">{registration ? 'Create account' : 'Sign in'} <span aria-hidden>→</span></button>
           </form>
         )}
+        {!registration && googlePilotEnabled() && <form action={signInWithGoogle} className="mt-4">
+          <button type="submit" className="primary-btn full-btn">Continue with Google</button>
+          <p className="muted text-xs text-center mt-2">Private owner sign-in test · authenticator required.</p>
+        </form>}
         {registration ? <p className="muted text-center mt-6">Already registered? <Link className="underline text-blue-300" href="/">Sign in</Link></p> : <p className="muted text-center mt-6">New customer? <Link className="underline text-blue-300" href="/?mode=register">Create account</Link></p>}
         <p className="muted text-xs text-center mt-6">Testing only. Do not deposit money or enter payment details.</p>
       </section>
