@@ -48,7 +48,7 @@ const peso = (minor: number) => new Intl.NumberFormat('en-PH', { style: 'currenc
 const count = (n: number) => n.toLocaleString('en-PH');
 const date = (iso: string) => new Intl.DateTimeFormat('en-PH', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila'}).format(new Date(iso));
 
-export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
+export default function Dashboard({name,data,isAdmin,logoutAction}: {
   name: string;
   email: string;
   data: CustomerDashboardData | null;
@@ -65,7 +65,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
   const history = data?.orders ?? [];
   const matches = history.filter(o => (filter === 'All' || o.status === filter) &&
     (o.id + ' ' + o.service_name).toLowerCase().includes(search.trim().toLowerCase()));
-  function go(next:Page) { if(next==='Support'){window.location.assign('/support');return;} setPage(next); setMobileOpen(false); setSearch(''); setFilter('All'); }
+  function go(next:Page) { if(next==='Support'){window.location.assign('/support');return;} if(next==='Account Settings'){window.location.assign('/account');return;} setPage(next); setMobileOpen(false); setSearch(''); setFilter('All'); }
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileOpen?'open':''}`} style={{overflowY:'auto'}}>
@@ -131,7 +131,7 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
               <div className="panel-heading"><div><h2>Account tools</h2><p>Manage your workspace</p></div></div>
               <QuickAction icon="▤" title="Order history" desc="View your recorded orders" onClick={()=>go('Order History')}/>
               <QuickAction icon="◈" title="Wallet" desc="Check your balance" onClick={()=>go('Add Funds')}/>
-              <QuickAction icon="⚙" title="Account settings" desc="View your account details" onClick={()=>go('Account Settings')}/>
+              <QuickAction icon="⚙" title="Account settings" desc="Manage your account security" onClick={()=>go('Account Settings')}/>
             </section>
           </div>
           <section className="panel recent-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest account records</p></div><button className="text-btn" onClick={()=>go('Order History')}>View all <span>→</span></button></div>
@@ -152,12 +152,6 @@ export default function Dashboard({name,email,data,isAdmin,logoutAction}: {
           <div className="wallet-divider"/><Empty icon="↗" title="Real deposits are disabled" detail="Do not transfer money. Real payment processing is not available yet. You can try automatic Add Funds with a mock payment instead."/><div className="summary-note" style={{fontSize:11}}><b>Automatic Add Funds — sandbox</b><p style={{margin:'6px 0 10px'}}>Use a fictional payment to add test credits automatically. No real payment or e-wallet is connected. Test credits cannot pay for orders or be withdrawn.</p><a className="outline-btn" style={{display:'block',textAlign:'center',marginBottom:12}} href="/test-payments?view=new">Try automatic Add Funds →</a><div style={{display:'flex',flexWrap:'wrap',gap:12}}><a href="/test-payments" className="text-blue-300 underline">Test payment history</a><a href="/wallet" className="text-blue-300 underline">View my test credits →</a></div></div>
         </section>}
         {page==='Support'&&<section className="panel"><Empty icon="◇" title="Support centre" detail="Submit or review private support tickets."/><a className="outline-btn" href="/support">Open support centre</a></section>}
-        {page==='Account Settings'&&<section className="panel form-panel settings-panel">
-          <div className="panel-heading"><div><h2>Profile information</h2><p>Your verified account details.</p></div></div>
-          <div className="settings-avatar"><div className="avatar large">{initials}</div><div style={{minWidth:0,overflowWrap:'anywhere'}}><b>{name}</b><small>Verified account</small></div></div>
-          <div className="settings-fields"><div><label className="field-label" htmlFor="account-name">Name</label><input id="account-name" className="input" value={name} readOnly/></div><div><label className="field-label" htmlFor="account-email">Email address</label><input id="account-email" className="input" value={email} readOnly/></div><div><label className="field-label" htmlFor="account-currency">Currency</label><input id="account-currency" className="input" value="PHP — Philippine Peso" readOnly/></div><div><label className="field-label" htmlFor="account-timezone">Timezone</label><input id="account-timezone" className="input" value="Asia/Manila (UTC+8)" readOnly/></div></div>
-          <div className="demo-warning">Profile editing and password reset are not available yet.</div><form action={logoutAction}><button type="submit" className="outline-btn" style={{width:'auto'}}>Sign out</button></form>
-        </section>}
         <footer className="footer"><span>© Socmed-Boost</span><span>Private testing · Real account records and separate simulations</span></footer>
       </div>
     </main>
